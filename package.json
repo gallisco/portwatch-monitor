@@ -1,0 +1,5 @@
+{
+  "name": "portwatch-monitor",
+  "private": true,
+  "dependencies": { "playwright": "1.49.1" }
+}
