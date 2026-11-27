@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 
 const URL = 'https://portwatch-vi.xyz/';
-const TARGET = 100;
+const TARGET = 90;
 
 async function notify(topic, title, message) {
   const res = await fetch(`https://ntfy.sh/${topic}`, {
