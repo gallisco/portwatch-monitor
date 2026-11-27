@@ -1,7 +1,8 @@
-// Abre a página do PortWatch, lê a porcentagem do Belobug e avisa via ntfy ao chegar a 100%.
+// Abre o PortWatch, lê a porcentagem de todos os projetos e avisa via ntfy quando algum chegar a 100%.
 const { chromium } = require('playwright');
+const fs = require('fs');
 
-const URL = 'https://portwatch-vi.xyz/#effort-belobug';
+const URL = 'https://portwatch-vi.xyz/';
 const TARGET = 100;
 
 async function notify(topic, title, message) {
@@ -17,23 +18,28 @@ async function notify(topic, title, message) {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.goto(URL, { waitUntil: 'networkidle', timeout: 90000 });
-  await page.waitForSelector('#effort-belobug', { timeout: 30000 });
-  const text = await page.$eval('#effort-belobug', (e) => e.innerText);
+  await page.waitForSelector('[id^="effort-"]', { timeout: 30000 });
+  const projects = await page.$$eval('[id^="effort-"]', (els) =>
+    els.map((e) => {
+      const text = e.textContent.replace(/\s+/g, ' ');
+      const m = text.match(/(\d+(?:\.\d+)?)%/);
+      return { name: e.id.replace(/^effort-/, ''), pct: m ? parseFloat(m[1]) : null };
+    })
+  );
   await browser.close();
 
-  const m = text.match(/(\d+(?:\.\d+)?)%/);
-  if (!m) throw new Error('Porcentagem não encontrada na página');
-  const pct = parseFloat(m[1]);
-  console.log(`Belobug: ${pct}%`);
+  const valid = projects.filter((p) => p.pct !== null).sort((a, b) => b.pct - a.pct);
+  if (valid.length === 0) throw new Error('Nenhum projeto encontrado na página');
+  console.log(`${valid.length} projetos encontrados. Top 5:`);
+  valid.slice(0, 5).forEach((p) => console.log(`  ${p.name}: ${p.pct}%`));
 
-  const fs = require('fs');
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `percent=${pct}\n`);
-
-  if (pct >= TARGET) {
+  const done = valid.filter((p) => p.pct >= TARGET);
+  if (done.length > 0) {
     const topic = process.env.NTFY_TOPIC;
     if (!topic) throw new Error('NTFY_TOPIC não configurado');
-    await notify(topic, 'Belobug chegou a 100%!', `O Belobug está em ${pct}% no PortWatch.`);
-    console.log('Notificação enviada.');
+    const lista = done.map((p) => `${p.name} (${p.pct}%)`).join(', ');
+    await notify(topic, 'Projeto de GTA VI chegou a 100%!', `No PortWatch: ${lista}`);
+    console.log(`Notificação enviada: ${lista}`);
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'done=true\n');
   }
 })().catch((e) => { console.error(e); process.exit(1); });
