@@ -6,7 +6,11 @@ on:
   workflow_dispatch:          # permite rodar manualmente
 
 permissions:
-  actions: write              # para desligar o workflow depois do aviso
+  contents: write             # para salvar o state.json no repositório
+
+concurrency:
+  group: portwatch
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -19,12 +23,12 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npx playwright install --with-deps chromium
-      - id: check
-        run: node check.js
+      - run: node check.js
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-      - name: Desligar depois de avisar
-        if: steps.check.outputs.done == 'true'
-        run: gh workflow disable check.yml --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Salvar o que foi visto
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet || (git commit -m "Atualiza state.json" && git push)
