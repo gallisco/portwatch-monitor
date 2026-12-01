@@ -1,8 +1,8 @@
 {
   "leader": {
-    "id": "effort-victory-nvidia",
-    "name": "VIctory-NVIDIA",
-    "pct": 90
+    "id": "lab-eikkapine-s-amd-victory-build",
+    "name": "Eikkapine's AMD Victory Build",
+    "pct": 65.3
   },
   "done100": []
 }
